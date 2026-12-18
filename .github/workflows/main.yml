@@ -1,0 +1,79 @@
+
+name: Build KranAI Nova Windows Installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Find KranAI project
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path . -Filter package.json -Recurse -File
+          $package = $null
+
+          foreach ($file in $files) {
+            try {
+              $data = Get-Content $file.FullName -Raw | ConvertFrom-Json
+              if ($data.name -eq "kranai-nova") {
+                $package = $file
+                break
+              }
+            } catch {}
+          }
+
+          if (-not $package) {
+            throw "KranAI package.json bulunamadi!"
+          }
+
+          $project = $package.Directory.FullName
+          "PROJECT_DIR=$project" >> $env:GITHUB_ENV
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          npm install
+
+      - name: Build Windows EXE
+        shell: pwsh
+        run: |
+          Set-Location $env:PROJECT_DIR
+          npm run dist:win
+
+      - name: Find installer
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "$env:PROJECT_DIR\dist" -Filter "*.exe" -Recurse |
+            Select-Object -First 1
+
+          if (-not $exe) {
+            throw "EXE dosyasi olusturulamadi!"
+          }
+
+          "INSTALLER_PATH=$($exe.FullName)" >> $env:GITHUB_ENV
+
+      - name: Publish Windows installer
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: kranai-build-${{ github.run_number }}
+          name: KranAI Nova Windows Installer
+          make_latest: true
+          files: files: "**/dist/*.exe"
