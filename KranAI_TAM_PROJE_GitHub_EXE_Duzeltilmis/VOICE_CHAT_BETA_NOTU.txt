@@ -1,0 +1,6 @@
+KranAI Sesli Sohbet Beta - Arayüz güncellemesi
+- Sohbet girişindeki mikrofon simgesi + butonunun hemen sağına taşındı ve siyah renge ayarlandı.
+- Sesli sohbet görünümü tam ekran düz mor arka plan olarak düzenlendi.
+- Ekranda yalnızca başlık, animasyonlu orb, demo Konuş butonu ve beta bilgilendirmesi bırakıldı.
+- Gerçek mikrofon/sesli yapay zekâ bağlantısı henüz etkin değildir.
+- Sesli sohbet ekranı mikrofon simgesine tekrar basılarak veya ESC tuşuyla kapatılabilir.

@@ -1,0 +1,6 @@
+Vercel deployment notes
+
+This project includes the standalone presentation at /ataturk-sunumu/.
+The route is provided by the ataturk-sunumu/index.html folder.
+Deploy the whole project root; do not deploy only the ataturk-sunumu folder.
+The KranAI voice-chat presentation link now points to /ataturk-sunumu/ on the same domain.

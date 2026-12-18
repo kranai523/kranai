@@ -1,0 +1,7 @@
+KRANAI NOVA WINDOWS SETUP
+
+Electron Builder + NSIS kullanilir. Olusan KranAI-Nova-Setup-1.0.0.exe gercek kurulum sihirbazidir; kurulum klasoru secilebilir, masaustu ve Baslat menusu kisayollari olusturulur.
+
+Web indirme butonu /downloads/KranAI-Nova-Setup-1.0.0.exe adresine baglidir. EXE dosyasini build-windows.bat ile olusturduktan sonra downloads klasorune kopyalayip Vercel projesiyle birlikte yayinlayin. EXE dosyasi olmadan web butonu dosya indiremez.
+
+Alternatif: .github/workflows/windows-installer.yml dosyasini GitHub reposuna ekleyip Actions uzerinden Windows derlemesini calistirabilirsiniz.

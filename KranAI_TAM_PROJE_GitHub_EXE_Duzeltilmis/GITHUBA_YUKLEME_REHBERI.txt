@@ -1,0 +1,32 @@
+KRANAI - TAM PROJE PAKETI (GITHUB + WINDOWS EXE)
+
+BU ZIP TAM PROJEYI ICERIR. YALNIZCA .github KLASORU DEGILDIR.
+
+ONEMLI KLASOR YAPISI:
+- index.html, package.json, main.js ve preload.js depo ana dizininde olmalidir.
+- .github/workflows/windows-installer.yml dosyasi da depo ana dizinindeki .github klasorunde olmalidir.
+- .github klasorunu baska bir klasorun icine tasimayin.
+
+GITHUB'A YUKLEME:
+1. ZIP'i Windows'ta bir klasore cikartin.
+2. Cikartilan klasoru acin. Icindeki tum dosya ve klasorleri secin (Ctrl+A).
+3. https://github.com/kranai523/kranai deposunu acin.
+4. Add file > Upload files secin.
+5. Secilen tum icerigi depo kokune yukleyin. Klasorun kendisini tek parca olarak yuklemeyin.
+6. .github klasorunun da yuklendigini kontrol edin.
+7. Commit changes ile kaydedin.
+
+WINDOWS KURULUM DOSYASINI OLUSTURMA:
+1. Depoda Actions sekmesini acin.
+2. Soldan 'Build and publish KranAI Nova Windows installer' workflow'unu secin.
+3. Run workflow > Run workflow ile baslatin.
+4. Islem yesil tik ile tamamlaninca Releases sayfasinda KranAI-Nova-Setup-1.0.0.exe olusur.
+
+WEB SITESI INDIRME BUTONU:
+index.html icindeki Windows indirme butonu su adrese baglidir:
+https://github.com/kranai523/kranai/releases/latest/download/KranAI-Nova-Setup-1.0.0.exe
+
+NOTLAR:
+- Bu ZIP kaynak projedir; hazir derlenmis EXE icermez.
+- EXE, GitHub Actions tarafinda Windows ortaminda uretilir.
+- Vercel'e bu ZIP'i yuklemek zorunda degilsiniz. Web sitesi zaten Vercel'de yayindaysa, index.html degisikligi gerekiyorsa Vercel'in bagli oldugu kaynakla yayinlanmalidir.
