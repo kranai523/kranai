@@ -1,0 +1,9 @@
+KranAI admin panel updates
+
+- Authorized users panel now has explicit controls to promote a limited admin to full admin or demote a full admin to limited access.
+- Limited-admin controls remain visible but appear dimmed; clicks for supported actions create one-time requests for Owner approval.
+- Added "Kullanıcının adını gör" to the limited admin's user three-dot menu. The real name is revealed only after Owner approval for that user in the current session.
+- Chat access remains request-gated. Sending a message by clicking Send OR pressing Enter now requests Owner approval and does not send directly before approval.
+- Added request-gated handling for the chat extra-actions menu, fullscreen, and logout buttons.
+
+Important security note: These are client-side UI/flow changes. They do not secure Firestore data against direct client access. Review and enforce Firebase Authentication + Firestore Security Rules before treating this as a secure permission system.

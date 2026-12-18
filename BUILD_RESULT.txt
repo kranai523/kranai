@@ -1,0 +1,4 @@
+Windows EXE henüz bu ortamda derlenemedi.
+Neden: Bu çalışma ortamı Linux tabanlı ve Electron/Windows kurulum araçlarının indirilmesi zaman sınırına takıldı. Bu nedenle gerçek bir .exe dosyası oluşturulmuş gibi sunulmuyor.
+
+Windows bilgisayarda build-windows.bat dosyasını çalıştırın. Node.js LTS kurulu olmalı (https://nodejs.org). Betik bağımlılıkları yükler ve dist klasörüne KranAI-Nova-Setup-1.0.0.exe kurulum dosyasını üretir.

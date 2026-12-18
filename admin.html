@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KranAI Admin v3</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
+body{background:#111827;color:white;height:100vh;overflow:hidden}
+body:not(.admin-access-granted) .topbar,body:not(.admin-access-granted) .main{visibility:hidden;pointer-events:none}
+body.admin-access-granted .topbar,body.admin-access-granted .main{visibility:visible;pointer-events:auto}
+.topbar{height:70px;background:#0b1220;border-bottom:1px solid #263244;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.logo{font-size:24px;font-weight:bold;color:#8b5cf6}
+.status{display:flex;align-items:center;gap:20px;font-size:14px}
+.status span{color:#22c55e}
+#fullscreenBtn{background:#1f2937;color:white;border:1px solid #374151;border-radius:10px;padding:9px 12px;cursor:pointer;font-size:17px;transition:.2s}
+#fullscreenBtn:hover{background:#374151}
+.main{display:flex;height:calc(100vh - 70px)}
+.sidebar{width:320px;background:#0b1220;border-right:1px solid #263244;display:flex;flex-direction:column}
+.search{padding:15px}.search input{width:100%;padding:12px;background:#1f2937;border:none;border-radius:12px;color:white;outline:none}
+#userList{flex:1;overflow-y:auto}
+.user{display:flex;align-items:center;gap:12px;padding:15px;cursor:pointer;border-bottom:1px solid #1f2937;transition:.2s}
+.user:hover{background:#1f2937}.user.active{background:#1e293b}
+.avatar{width:46px;height:46px;border-radius:50%;background:#8b5cf6;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.userInfo{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.username{font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preview{font-size:13px;color:#9ca3af;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{min-width:22px;height:22px;border-radius:50%;background:#8b5cf6;display:none;align-items:center;justify-content:center;font-size:12px;font-weight:bold}
+.chat{flex:1;display:flex;flex-direction:column}
+.chatHeader{height:70px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid #263244;font-size:20px}
+#messages{flex:1;overflow-y:auto;padding:20px}
+.message{max-width:70%;padding:12px;border-radius:12px;margin:10px 0;word-break:break-word}
+.userMessage{background:#1f2937;margin-right:auto}.adminMessage{background:#8b5cf6;margin-left:auto}
+.time{margin-top:6px;font-size:12px;opacity:.7;text-align:right}
+.chatInput{display:flex;gap:10px;padding:15px;border-top:1px solid #263244}
+.chatInput input{flex:1;padding:13px;background:#1f2937;border:none;border-radius:12px;color:white;outline:none}
+.chatInput button{width:70px;background:#8b5cf6;color:white;border:none;border-radius:12px;cursor:pointer}
+
+#imageBtn,#moreBtn{
+width:50px !important;
+flex:none !important;
+font-size:20px;
+background:#1f2937 !important;
+border:1px solid #374151 !important;
+color:white;
+}
+#imageBtn:hover,#moreBtn:hover{background:#374151 !important}
+
+.moreMenuWrapper{
+position:relative;
+display:flex;
+align-items:center;
+flex:none;
+}
+
+.moreMenu{
+display:none;
+position:absolute;
+bottom:58px;
+left:0;
+width:230px;
+padding:6px;
+background:#202938;
+border:1px solid #374151;
+border-radius:12px;
+z-index:9999;
+box-shadow:0 10px 30px rgba(0,0,0,.4);
+}
+
+.moreMenu.show{display:block}
+
+.moreMenu button{
+width:100% !important;
+padding:12px;
+background:transparent !important;
+color:white;
+border:none !important;
+border-radius:8px;
+text-align:left;
+cursor:pointer;
+}
+
+.moreMenu button:hover{background:#374151 !important}
+
+.message img{
+display:block;
+max-width:100%;
+max-height:350px;
+border-radius:10px;
+object-fit:contain;
+}
+
+.fakeImageGeneration{
+width:100%;
+color:#e5e7eb;
+}
+
+.fakeGenerationTitle{
+display:flex;
+align-items:center;
+gap:10px;
+font-size:16px;
+font-weight:bold;
+margin-bottom:14px;
+}
+
+.fakeLoadingDots{
+font-size:20px;
+letter-spacing:3px;
+animation:fakeDots 1.2s infinite;
+}
+
+.fakeGenerationBox{
+width:100%;
+height:300px;
+border-radius:28px;
+background:#292929;
+position:relative;
+overflow:hidden;
+}
+
+.fakeGenerationBox::after{
+content:"";
+position:absolute;
+top:0;
+left:-80%;
+width:50%;
+height:100%;
+background:linear-gradient(90deg,transparent,rgba(255,255,255,.05),transparent);
+animation:fakeShimmer 2s infinite;
+}
+
+@keyframes fakeDots{
+0%,100%{opacity:.3}
+50%{opacity:1}
+}
+
+@keyframes fakeShimmer{
+0%{left:-80%}
+100%{left:130%}
+}
+
+
+/* SECURITY GATE */
+#securityGate{position:fixed;inset:0;z-index:100000;background:#0b1220;display:flex;align-items:center;justify-content:center;padding:20px}
+#securityGate.hidden{display:none}
+.securityCard{width:420px;max-width:100%;background:#111827;border:1px solid #263244;border-radius:18px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.securityCard h1{font-size:24px;margin-bottom:8px}.securityCard p{color:#9ca3af;line-height:1.5;font-size:14px;margin-bottom:18px}
+.securityCard input,.securityCard textarea{width:100%;padding:12px;border:1px solid #374151;background:#1f2937;color:#fff;border-radius:10px;margin-bottom:10px;outline:none}
+.securityCard button{width:100%;padding:12px;border:0;border-radius:10px;background:#8b5cf6;color:#fff;cursor:pointer;font-weight:600}
+.securityCard button.secondary{background:#1f2937;border:1px solid #374151;margin-top:10px}
+#securityStatus{min-height:20px;color:#fca5a5;font-size:13px;margin:8px 0}
+#requestBox{display:none;margin-top:18px;padding-top:18px;border-top:1px solid #263244}
+#requestBox.show{display:block}
+.requestItem{background:#1f2937;border:1px solid #374151;border-radius:10px;padding:12px;margin:8px 0}
+.requestItem small{display:block;color:#9ca3af;margin-top:4px}
+#approvalRequests{max-height:180px;overflow:auto;margin-top:10px}
+#viewerBox{margin-top:10px}
+#ownerLoginBox{display:block}
+#securityGate.viewer-mode #ownerLoginBox{display:none}
+body.viewer-readonly #approvalToggle,body.viewer-readonly #authorizedToggle,body.viewer-readonly #deleteBtn,body.viewer-readonly #botBtn,body.viewer-readonly #imageBtn,body.viewer-readonly #moreBtn,body.viewer-readonly #sendBtn,body.viewer-readonly #fakeImageBtn,body.viewer-readonly .userMore,body.viewer-readonly .userMenu button{opacity:.46!important;filter:grayscale(.8);cursor:not-allowed!important;box-shadow:none!important}
+body.viewer-readonly .userTools{display:flex!important}
+body.viewer-readonly .userMenu{display:none}
+body.viewer-readonly .userMenu.show{display:block}
+body.viewer-readonly #messageInput{opacity:.65}
+body.viewer-readonly .chatInput input{border-color:#374151}
+body.viewer-readonly .viewer-requested{outline:1px solid #fbbf24!important}
+.viewerRequestHint{font-size:11px;color:#fbbf24;margin:5px 0 0}
+body.viewer-readonly .topbar .logo{color:#c4b5fd}
+.approveBtn{width:auto!important;padding:7px 10px!important;margin-top:8px}
+
+/* ===== KranAI Admin UI Remodel ===== */
+:root{--ka-bg:#0b1220;--ka-panel:#111827;--ka-panel2:#172033;--ka-border:#263244;--ka-muted:#9ca3af;--ka-purple:#8b5cf6;--ka-purple2:#7c3aed}
+body{background:var(--ka-bg)}
+.topbar{height:68px;padding:0 18px;box-shadow:0 4px 18px rgba(0,0,0,.16)}
+.logo{display:flex;align-items:center;gap:9px;font-size:23px}
+.status{gap:9px}.status>div{background:#151f31;border:1px solid var(--ka-border);border-radius:10px;padding:8px 10px}.status>div:nth-child(3){color:#d1d5db}.status button{height:40px}
+.main{height:calc(100vh - 68px)}
+.sidebar{width:370px;background:#0d1524}
+.search{padding:14px}.search input{height:44px;background:#172033;border:1px solid #2b3950;border-radius:11px}
+#userList{padding-bottom:8px}
+.user{position:relative;min-height:76px;padding:12px 12px 12px 14px;gap:11px;border-bottom:1px solid #202b3d}
+.user:hover{background:#151f31}.user.active{background:#1b2740;box-shadow:inset 3px 0 0 var(--ka-purple)}
+.avatar{width:48px;height:48px;background:linear-gradient(135deg,#8b5cf6,#6d3ff0);box-shadow:0 4px 12px rgba(139,92,246,.2)}
+.userInfo{min-width:0;padding-right:38px}.username{font-size:15px}.preview{margin-top:4px}
+.userTools{position:absolute;right:9px;top:50%;transform:translateY(-50%);display:flex;align-items:center;z-index:20}
+.userMore{width:34px;height:34px;border-radius:9px;background:transparent;border:1px solid transparent;color:#aeb8c8;font-size:23px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.userMore:hover{background:#263244;border-color:#374151;color:#fff}
+.userMenu{display:none;position:absolute;right:8px;top:58px;width:190px;background:#172033;border:1px solid #374151;border-radius:12px;padding:5px;z-index:10000;box-shadow:0 14px 35px rgba(0,0,0,.45)}
+.userMenu.show{display:block}
+.userMenu button{width:100%;padding:10px 11px;background:transparent;border:0;border-radius:8px;color:#f3f4f6;text-align:left;cursor:pointer;font-size:13px}
+.userMenu button:hover{background:#263244}
+.userMenu .danger{color:#fca5a5}.userMenu .danger:hover{background:#3a2025}
+.chat{min-width:0;background:#0f1727}
+.chatHeader{height:64px;padding:0 18px;background:#101a2c;font-size:19px;font-weight:700}
+#conversationBar{height:54px;padding:7px 18px;background:#0d1524;border-bottom:1px solid var(--ka-border)}
+#conversationSelect{height:38px;max-width:430px;background:#172033;border-color:#334155}
+#messages{padding:18px 20px 12px}
+.chatInput{min-height:70px;padding:11px 14px;background:#0d1524;border-top:1px solid var(--ka-border);align-items:center}
+.chatInput input{height:46px;background:#172033;border:1px solid #2b3950}
+#imageBtn,#moreBtn{height:46px;width:46px!important;border-radius:11px!important}
+#sendBtn{height:46px;width:66px;background:var(--ka-purple);border-radius:11px;font-size:18px}
+#sendBtn:hover{background:var(--ka-purple2)}
+.moreMenu{bottom:55px;left:0;background:#172033;border-color:#3b485c}
+.moreMenu button{padding:11px}
+ .topAdminTools{position:relative;display:flex!important;align-items:center!important;background:transparent!important;border:0!important;padding:0!important;margin:0!important}
+.topTool{height:40px;padding:0 11px;border:1px solid #374151;border-radius:10px;background:#172033;color:#fff;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:.18s}
+.topTool:hover{background:#263244}
+.topTool b{color:#22c55e;font-size:12px}
+.dangerTool{color:#fca5a5}.dangerTool:hover{background:#3a2025}
+.botTool{color:#d9f99d}
+.topApprovalRequests{display:none;position:absolute;right:0;top:48px;width:min(430px,calc(100vw - 28px));max-height:300px;overflow:auto;background:#111827;border:1px solid #374151;border-radius:14px;padding:8px;box-shadow:0 18px 50px rgba(0,0,0,.5);z-index:50000}
+.topApprovalRequests.show{display:block}
+ .authorizedUsersPanel{display:none;position:absolute;right:0;top:48px;width:min(430px,calc(100vw - 28px));max-height:300px;overflow:auto;background:#111827;border:1px solid #374151;border-radius:14px;padding:8px;box-shadow:0 18px 50px rgba(0,0,0,.5);z-index:50000}
+.authorizedUsersPanel.show{display:block}
+.authorizedItem{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;margin:5px 0;border-radius:10px;background:#172033;border:1px solid #334155}
+.authorizedItem small{display:block;color:#9ca3af;margin-top:3px}
+.revokeBtn{width:auto!important;padding:7px 10px!important;background:#3a2025!important;color:#fca5a5!important;border:1px solid #5b2a33!important;border-radius:8px!important;cursor:pointer}
+.revokeBtn:hover{background:#51252d!important}
+.requestItem{padding:10px;margin:5px 0;border-radius:10px;background:#172033;border:1px solid #334155}
+.approveBtn{background:#8b5cf6!important;color:#fff!important;border:0!important;border-radius:8px!important}
+
+.requestItem{padding:10px;margin:5px 0;border-radius:10px;background:#172033;border-color:#334155}
+.requestRoleActions,.authorizedActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.requestRoleActions button,.authorizedActions button{flex:1;min-width:100px}
+body.viewer-readonly .userMenu button{display:block!important}
+.approveBtn{background:#8b5cf6!important;color:#fff!important;border:0!important;border-radius:8px!important}
+/* modal for user details */
+#userInfoModal{display:none;position:fixed;inset:0;background:rgba(2,6,23,.72);z-index:20000;align-items:center;justify-content:center;padding:20px}
+#userInfoModal.show{display:flex}
+.userInfoCard{width:390px;max-width:100%;background:#111827;border:1px solid #334155;border-radius:16px;padding:20px;box-shadow:0 25px 70px rgba(0,0,0,.55)}
+.userInfoCard h3{font-size:19px;margin-bottom:14px}.infoRow{display:flex;justify-content:space-between;gap:15px;padding:10px 0;border-bottom:1px solid #263244}.infoRow span:first-child{color:#9ca3af}.infoRow span:last-child{font-weight:600;text-align:right;word-break:break-word}.modalClose{width:100%;margin-top:14px;padding:10px;border-radius:9px;border:1px solid #374151;background:#172033;color:#fff;cursor:pointer}
+@media(max-width:800px){.sidebar{width:290px}.status>div{display:none}.adminPanel{gap:5px}.adminPanel>button{padding:0 9px}}
+
+
+/* Responsive admin layout: phone + tablet */
+@media (max-width: 900px){
+  body{height:100dvh;overflow:hidden}
+  .topbar{height:auto;min-height:58px;padding:8px 10px;gap:8px;align-items:flex-start;flex-wrap:wrap}
+  .logo{font-size:19px;white-space:nowrap;padding-top:8px}
+  .status{gap:6px;flex-wrap:wrap;justify-content:flex-end;font-size:12px;max-width:100%}
+  .status>div{padding:4px 5px}
+  .main{height:calc(100dvh - 82px);min-height:0}
+  .sidebar{width:clamp(185px,34vw,290px);min-width:0}
+  .user{padding:10px;gap:8px}
+  .avatar{width:38px;height:38px;font-size:18px}
+  .chatHeader{height:auto;min-height:54px;padding:10px 12px;font-size:17px}
+  #conversationBar{padding:6px 10px}
+  #messages{padding:10px}
+  .message{max-width:92%}
+  .chatInput{padding:8px;gap:6px}
+  .chatInput input{min-width:0;padding:10px}
+  .chatInput button{width:46px;min-width:40px}
+  #imageBtn,#moreBtn{width:42px!important;height:42px}
+  #sendBtn{width:48px!important}
+  .topTool{height:36px;padding:0 8px;font-size:12px}
+}
+@media (max-width: 600px){
+  .topbar{min-height:92px;display:block;padding:8px 10px}
+  .logo{font-size:18px;padding:0 0 7px}
+  .status{justify-content:flex-start;gap:5px;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}
+  .status>div{flex:0 0 auto}
+  .main{height:calc(100dvh - 92px);display:flex;flex-direction:column}
+  .sidebar{width:100%;height:34%;min-height:130px;max-height:42%;border-right:0;border-bottom:1px solid #263244}
+  .search{padding:8px}
+  .search input{padding:9px}
+  #userList{display:flex;overflow-x:auto;overflow-y:hidden;align-items:stretch;min-height:0}
+  #userList .user{flex:0 0 155px;min-width:155px;border-right:1px solid #1f2937;border-bottom:0;position:relative}
+  .avatar{width:30px;height:30px;font-size:15px}
+  .userInfo{padding-right:0}
+  .username{font-size:12px}
+  .preview{font-size:11px}
+  .userTools{right:4px;top:5px;transform:none}
+  .userMore{width:26px;height:26px}
+  .chat{flex:1;min-height:0}
+  .chatHeader{min-height:44px;font-size:15px;padding:8px 10px}
+  #conversationBar{height:auto;min-height:42px;padding:5px 10px}
+  #conversationSelect{max-width:70vw}
+  #messages{padding:8px;min-height:0}
+  .message{max-width:96%;padding:9px;font-size:14px}
+  .chatInput{padding:6px;gap:5px}
+  .chatInput input{font-size:14px;height:42px}
+  .chatInput button{height:42px}
+  .topAdminTools{flex:0 0 auto}
+  .topApprovalRequests,.authorizedUsersPanel{position:fixed;top:100px;right:8px;width:calc(100vw - 16px);max-height:45dvh}
+  #deleteBtn,#botBtn,#fullscreenBtn,#adminLogoutBtn{height:34px;padding:0 8px;font-size:12px}
+  #securityGate{padding:12px;overflow:auto}
+  .securityCard{width:min(100%,420px);max-height:calc(100dvh - 24px);overflow:auto;padding:18px}
+}
+.kran-ui-icon{width:20px;height:20px;display:inline-block;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</head>
+<body>
+<div id="securityGate">
+  <div class="securityCard">
+    <h1><svg class="kran-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg> KranAI Yönetim Erişimi</h1>
+    <p id="gateDescription">Bu alan yalnızca yetkilendirilmiş kullanıcılar içindir.</p>
+
+    <div id="ownerLoginBox">
+      <input id="adminUsername" type="email" placeholder="Admin e-postası (invalid)" autocomplete="off" value="">
+      <input id="adminPassword" type="password" placeholder="Yönetici şifresi" autocomplete="new-password">
+      <button id="adminLoginBtn">Yönetici olarak giriş yap</button>
+      <div id="requestLoginBox" style="display:none;margin-top:12px;padding-top:12px;border-top:1px solid #374151">
+        <b>Yetkin yok mu?</b>
+        <p style="color:#9ca3af;margin:7px 0">KranAI kullanıcı adın ve kendi KranAI şifrenle giriş yapıp erişim talebi gönderebilirsin.</p>
+        <input id="requestLoginUsername" placeholder="KranAI kullanıcı adın" autocomplete="username">
+        <input id="requestLoginPassword" type="password" placeholder="KranAI şifren" autocomplete="new-password">
+        <button id="requestLoginBtn" class="secondary">Talep sistemi için giriş yap</button>
+      </div>
+    </div>
+
+    <div id="viewerBox" style="display:none">
+      <div style="padding:14px;background:#1f2937;border:1px solid #374151;border-radius:12px;margin-bottom:12px;color:#d1d5db">
+        ◉ <b>Sınırlı erişim</b><br>
+        Bu hesap yalnızca erişim talebi gönderebilir. Kullanıcılar, sohbetler, görseller ve yönetim araçları sana gösterilmez.
+      </div>
+    </div>
+
+    <div id="securityStatus"></div>
+    <button id="showRequestBtn" class="secondary">Erişim / işlem talebi gönder</button>
+    <div id="requestBox">
+      <input id="requestUsername" placeholder="KranAI kullanıcı adın">
+      <textarea id="requestReason" rows="4" placeholder="Ne yapmak istediğini açıkça yaz"></textarea>
+      <button id="sendRequestBtn">Talebi Gönder</button>
+      <small style="display:block;color:#9ca3af;margin-top:8px">Güvenlik için şifre istemiyoruz. Şifren hiçbir zaman talebe eklenmez veya yöneticiye gönderilmez.</small>
+    </div>
+  </div>
+</div>
+
+<div id="userInfoModal" aria-hidden="true">
+  <div class="userInfoCard">
+    <h3><svg class="kran-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20a7 7 0 0 1 14 0"/></svg> Kullanıcı Bilgileri</h3>
+    <div class="infoRow"><span>Kullanıcı adı</span><span id="infoUsername">-</span></div>
+    <div class="infoRow"><span>Kullanıcı ID</span><span id="infoUserId">-</span></div>
+    <div class="infoRow"><span>Bot</span><span id="infoBot">-</span></div>
+    <div class="infoRow"><span>Profil fotoğrafı</span><span id="infoPhoto">-</span></div>
+    <button class="modalClose" id="closeUserInfo">Kapat</button>
+  </div>
+</div>
+
+<div class="topbar">
+<div class="logo"> KranAI Admin</div>
+<div class="status">
+<div><svg class="kran-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.5M17 15a4 4 0 0 1 3.5 4"/></svg> <span id="userCount">0</span></div>
+<div><svg class="kran-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h6"/></svg> <span id="messageCount">0</span></div>
+<div>● Firebase</div>
+<div class="topAdminTools">
+  <button id="approvalToggle" class="topTool" type="button" title="Erişim talepleri"><svg class="kran-ui-icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 2.5 2.5L16 9"/></svg> <span>Talepler</span> <b id="approvalCount">0</b></button>
+  <div id="approvalRequests" class="topApprovalRequests"></div>
+</div>
+<div class="topAdminTools">
+  <button id="authorizedToggle" class="topTool" type="button" title="Panele erişimi olan kullanıcılar"><svg class="kran-ui-icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M16 5.5a3 3 0 0 1 0 5.5M17 15a4 4 0 0 1 3.5 4"/></svg> <span>Yetkililer</span> <b id="authorizedCount">0</b></button>
+  <div id="authorizedUsersPanel" class="authorizedUsersPanel"></div>
+</div>
+<button id="deleteBtn" class="topTool dangerTool" type="button" title="Seçili kullanıcıyı sil"><svg class="kran-ui-icon" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg></button>
+<button id="botBtn" class="topTool botTool" type="button" title="Seçili kullanıcı için botu aç/kapat"><svg class="kran-ui-icon" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M8 12h.01M16 12h.01M8 16h8"/></svg> Bot</button>
+<button id="fullscreenBtn" type="button" aria-label="Tam ekran"><svg class="kran-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/></svg></button>
+<button id="adminLogoutBtn" type="button" title="Admin kilidini bırak"><svg class="kran-ui-icon" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M8 12h10"/></svg> Çıkış</button>
+</div>
+</div>
+<div class="main">
+<div class="sidebar">
+<div class="search"><input id="searchInput" placeholder="Kullanıcı Ara..."></div>
+<div id="userList"></div>
+</div>
+<div class="chat">
+<div class="chatHeader" id="chatHeader"><svg class="kran-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h6"/></svg> Kullanıcı Seçilmedi</div>
+<div id="messages"></div>
+<div class="chatInput">
+<input type="file" id="imageInput" accept="image/*" hidden>
+
+<button id="imageBtn" type="button" title="Fotoğraf gönder"><svg class="kran-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 19"/></svg></button>
+
+<div class="moreMenuWrapper">
+    <button id="moreBtn" type="button" title="Daha fazla">⋮</button>
+
+    <div id="moreMenu" class="moreMenu">
+        <button id="fakeImageBtn" type="button">
+            ▧ Görsel oluşturuluyor
+        </button>
+    </div>
+</div>
+
+<input id="messageInput" placeholder="Mesaj yaz...">
+
+<button id="sendBtn" type="button">→</button>
+</div>
+
+</div>
+</div>
+
+<script>
+const firebaseConfig={
+apiKey:"AIzaSyCTxw39UTrnUJHmLZECyqTPlk2NMykzZA",
+authDomain:"kranai-fccd5.firebaseapp.com",
+projectId:"kranai-fccd5",
+storageBucket:"kranai-fccd5.firebasestorage.app",
+messagingSenderId:"971537080148",
+appId:"1:971537080148:web:b7aecf0f9e05c7025232c1"
+};
+firebase.initializeApp(firebaseConfig);
+const db=firebase.firestore();
+const storage=firebase.storage();
+const auth=firebase.auth();
+
+const OWNER_USERNAME="Krantex";
+const OWNER_EMAIL="krantex@kranai-admin.invalid";
+const OWNER_PASSWORD="1029384756QWERTY321KRANTEX";
+const ADMIN_LOCK_DOC=db.collection('adminControl').doc('lock');
+let adminLockToken=localStorage.getItem('kranai_admin_lock_token')||'';
+let adminAuthUser=null;
+let adminIsAuthorized=false;
+let adminRole=null;
+let adminHeartbeat=null;
+const securityGate=document.getElementById('securityGate');
+const securityStatus=document.getElementById('securityStatus');
+const requestBox=document.getElementById('requestBox');
+const viewerBox=document.getElementById('viewerBox');
+const setSecurityStatus=(m,ok=false)=>{securityStatus.textContent=m;securityStatus.style.color=ok?'#86efac':'#fca5a5'};
+function maskUsername(u){u=(u||'').trim();if(!u)return 'Gizli kullanıcı';if(u.length<=2)return '••';return u[0]+'•'.repeat(Math.max(1,u.length-2))+u.at(-1)}
+function newLockToken(){return (crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2))}
+async function claimAdminLock(){
+  if(!adminLockToken) adminLockToken=newLockToken();
+  const token=adminLockToken;
+  const now=Date.now();
+  let acquired=false;
+  await db.runTransaction(async tx=>{
+    const ref=ADMIN_LOCK_DOC;
+    const snap=await tx.get(ref);
+    const d=snap.exists?(snap.data()||{}):{};
+    const last=Number(d.lastSeen||0);
+    const stale=!d.locked || !last;
+    const same=d.token===token;
+    if(stale || same){
+      tx.set(ref,{locked:true,token,owner:'Krantex',email:OWNER_EMAIL,lastSeen:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+      acquired=true;
+    }
+  });
+  if(acquired){localStorage.setItem('kranai_admin_lock_token',token);return true;}
+  return false;
+}
+async function refreshAdminLock(){
+  if(!adminIsAuthorized)return;
+  try{await ADMIN_LOCK_DOC.set({locked:true,token:adminLockToken,owner:'Krantex',email:OWNER_EMAIL,lastSeen:firebase.firestore.FieldValue.serverTimestamp()},{merge:true})}catch(e){console.error('Admin kilidi yenilenemedi:',e)}
+}
+async function releaseAdminLock(){
+  if(!adminLockToken)return;
+  try{await db.runTransaction(async tx=>{const snap=await tx.get(ADMIN_LOCK_DOC);if(snap.exists && (snap.data()||{}).token===adminLockToken)tx.set(ADMIN_LOCK_DOC,{locked:false,token:null,lastSeen:firebase.firestore.FieldValue.serverTimestamp()},{merge:true})})}catch(e){console.error('Admin kilidi bırakılamadı:',e)}
+  localStorage.removeItem('kranai_admin_lock_token');
+}
+function showRequestUI(){
+  const b=document.getElementById('showRequestBtn'); if(b)b.style.display='block';
+  const login=document.getElementById('requestLoginBox'); if(login)login.style.display='none';
+}
+function enterViewerMode(){
+  if(adminRole==='owner')return;
+  adminRole='viewer';
+  adminIsAuthorized=true;
+  document.body.classList.add('admin-access-granted','viewer-readonly');
+  const logo=document.querySelector('.logo');if(logo)logo.textContent='◉ KranAI Admin — Sınırlı Görünüm';
+  securityGate.classList.add('hidden','viewer-mode');
+  document.getElementById('gateDescription').textContent='Sınırlı erişim';
+  document.getElementById('ownerLoginBox').style.display='none';
+  viewerBox.style.display='block';
+  const note=viewerBox.querySelector('div');
+  if(note)note.innerHTML='◉ <b>Sınırlı erişim</b><br>İşlem düğmeleri soluk görünür. Bir düğmeye bastığında Owner’a talep gider; onaylanan işlem yalnızca bir kez yürütülür. Kullanıcı adları varsayılan olarak gizlenir.';
+  showRequestUI();
+  watchViewerActionRequests();
+  // Panelin sonradan yüklenen sohbet/konuşma koduyla birlikte başlamasını sağla.
+  setTimeout(()=>{
+    if(window.__kranViewerStarted)return;
+    window.__kranViewerStarted=true;
+    try{if(typeof window.loadUsers==='function')window.loadUsers();if(typeof updateUserPreviews==='function')updateUserPreviews();}catch(e){console.error('Sınırlı panel başlatılamadı:',e)}
+    window.__kranViewerPreviewTimer=setInterval(()=>{if(adminRole==='viewer'&&typeof updateUserPreviews==='function')updateUserPreviews()},4000);
+  },0);
+}
+async function sendAccessRequest(){
+  const u=document.getElementById('requestUsername').value.trim();
+  const reason=document.getElementById('requestReason').value.trim();
+  if(!u||!reason)return setSecurityStatus('Kullanıcı adı ve ne yapmak istediğin gerekli.');
+  try{
+    const pending=await db.collection('adminAccessRequests').where('status','==','pending').get();
+    const duplicate=pending.docs.some(d=>String((d.data()||{}).username||'').trim().toLocaleLowerCase('tr-TR')===u.toLocaleLowerCase('tr-TR'));
+    if(duplicate){setSecurityStatus('Bu kullanıcı için zaten bekleyen bir talep var.');return;}
+    const id=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+    await db.collection('adminAccessRequests').doc(id).set({
+      username:u,maskedUsername:maskUsername(u),reason:reason.slice(0,1000),status:'pending',createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    setSecurityStatus('Talebin yöneticiye gönderildi. Şifre gönderilmedi.',true);
+    document.getElementById('requestReason').value='';
+  }catch(e){console.error(e);setSecurityStatus('Talep gönderilemedi. Firebase bağlantısını kontrol et.')}
+}
+document.getElementById('showRequestBtn').onclick=()=>requestBox.classList.toggle('show');
+document.getElementById('sendRequestBtn').onclick=sendAccessRequest;
+document.getElementById('approvalToggle').onclick=()=>{if(adminRole!=='owner')return;document.getElementById('approvalRequests').classList.toggle('show');};
+document.getElementById('authorizedToggle').onclick=()=>{if(adminRole!=='owner')return;document.getElementById('authorizedUsersPanel').classList.toggle('show');loadAuthorizedUsers();};
+document.getElementById('approvalToggle').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')document.getElementById('approvalRequests').classList.toggle('show')};
+
+async function enterOwnerMode(){
+  if(!(await claimAdminLock())){setSecurityStatus('▣ Admin paneli şu anda başka bir yönetici tarafından kullanılıyor.');return false;}
+  // Owner girişi, daha önce otomatik açılmış sınırlı görünümün tüm UI durumunu temizlemeli.
+  adminIsAuthorized=true;adminRole='owner';
+  document.body.classList.remove('viewer-readonly','full-admin-mode');
+  document.body.classList.add('admin-access-granted');
+  if(window.__kranViewerPreviewTimer){clearInterval(window.__kranViewerPreviewTimer);window.__kranViewerPreviewTimer=null;}
+  window.__kranViewerStarted=false;
+  viewerBox.style.display='none';
+  document.getElementById('showRequestBtn').style.display='none';
+  securityGate.classList.remove('viewer-mode');
+  securityGate.classList.add('hidden');
+  startAdminPanel();loadViewerActionRequests();
+  clearInterval(adminHeartbeat);adminHeartbeat=setInterval(refreshAdminLock,30000);
+  return true;
+}
+document.getElementById('adminLogoutBtn').onclick=async()=>{
+  await releaseAdminLock();
+  adminIsAuthorized=false;adminRole=null;clearInterval(adminHeartbeat);
+  location.reload();
+};
+
+document.getElementById('adminLoginBtn').onclick=async()=>{
+  const btn=document.getElementById('adminLoginBtn');
+  const email=document.getElementById('adminUsername').value.trim().toLowerCase();
+  const password=document.getElementById('adminPassword').value;
+  if(email!==OWNER_EMAIL)return setSecurityStatus('Admin e-postası hatalı.');
+  if(password!==OWNER_PASSWORD)return setSecurityStatus('Admin şifresi hatalı.');
+  btn.disabled=true; btn.textContent='Giriş yapılıyor...';
+  try {
+    const ok=await enterOwnerMode();
+    if(ok){
+      localStorage.removeItem('kranai_admin_session');
+      document.getElementById('adminPassword').value='';
+    }
+  } finally {
+    btn.disabled=false; btn.textContent='Yönetici olarak giriş yap';
+  }
+};
+
+async function enterFullAdminMode(){
+  if(adminRole==='owner')return;
+  adminRole='admin';adminIsAuthorized=true;
+  document.body.classList.remove('viewer-readonly');document.body.classList.add('admin-access-granted','full-admin-mode');
+  if(window.__kranViewerPreviewTimer){clearInterval(window.__kranViewerPreviewTimer);window.__kranViewerPreviewTimer=null;}
+  window.__kranViewerStarted=false;viewerBox.style.display='none';
+  document.getElementById('showRequestBtn').style.display='none';
+  securityGate.classList.remove('viewer-mode');securityGate.classList.add('hidden');
+  const logo=document.querySelector('.logo');if(logo)logo.textContent='◇ KranAI Admin — Tam Yetki';
+  startAdminPanel();
+}
+let viewerApprovalUnsub=null;
+async function restoreViewerApproval(){
+  if(adminIsAuthorized || adminRole==='owner') return false;
+  const username=(localStorage.getItem('kranai_user')||'').trim();
+  if(!username) return false;
+  try{
+    const ref=db.collection('adminApprovals').doc(username);
+    const snap=await ref.get();
+    const d=snap.exists?(snap.data()||{}):{};
+    if(d.enabled===true && d.role==='viewer')enterViewerMode();
+    else if(d.enabled===true && d.role==='admin')enterFullAdminMode();
+    if(!viewerApprovalUnsub){
+      viewerApprovalUnsub=ref.onSnapshot(s=>{
+        const a=s.exists?(s.data()||{}):{};
+        if(a.enabled===true && a.role==='viewer')enterViewerMode();
+        else if(a.enabled===true && a.role==='admin')enterFullAdminMode();
+        else if(adminRole==='viewer'||adminRole==='admin')location.reload();
+      },e=>console.warn('Yetki güncellemesi dinlenemedi:',e));
+    }
+    return d.enabled===true && (d.role==='viewer'||d.role==='admin');
+  }catch(e){console.error('Viewer yetki kontrolü:',e)}
+  return false;
+}
+// Güvenlik: yerel depolamadaki eski admin oturumuyla sahip yetkisi otomatik açılmaz.
+localStorage.removeItem('kranai_admin_session');
+restoreViewerApproval();
+// Admin kilidi sayfadan ayrılırken bırakılmaz. Yalnızca açıkça 'Çıkış' yapılınca bırakılır.
+// Böylece admin panelinden KranAI'a geri dönüp tekrar panele gelindiğinde giriş ekranı çıkmaz.
+showRequestUI();
+
+function openUserInfo(id,data){
+  const modal=document.getElementById('userInfoModal');
+  document.getElementById('infoUsername').textContent=data.username||id;
+  document.getElementById('infoUserId').textContent=id;
+  document.getElementById('infoBot').textContent=data.botEnabled===false?'Kapalı':'Açık';
+  document.getElementById('infoPhoto').textContent=data.profilePhoto?'Var':'Yok';
+  modal.classList.add('show');modal.setAttribute('aria-hidden','false');
+}
+function closeUserInfo(){const m=document.getElementById('userInfoModal');m.classList.remove('show');m.setAttribute('aria-hidden','true')}
+document.getElementById('closeUserInfo').onclick=closeUserInfo;
+document.getElementById('userInfoModal').onclick=e=>{if(e.target.id==='userInfoModal')closeUserInfo()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeUserInfo()});
+document.addEventListener('click',()=>document.querySelectorAll('.userMenu.show').forEach(m=>m.classList.remove('show')));
+function startAdminPanel(){if(!adminIsAuthorized || !["owner","admin"].includes(adminRole))return;if(window.__kranAdminStarted)return;window.__kranAdminStarted=true;loadUsers();updateUserPreviews();setInterval(updateUserPreviews,3000);if(adminRole==='owner')loadApprovalRequests();}
+function loadApprovalRequests(){
+  if(!adminIsAuthorized || adminRole!=='owner')return;
+  db.collection('adminAccessRequests').where('status','==','pending').onSnapshot(s=>{
+    const box=document.getElementById('approvalRequests');box.innerHTML='';
+    const count=document.getElementById('approvalCount');if(count)count.textContent=s.size?`(${s.size})`:'';
+    if(s.empty){box.innerHTML='<small style="color:#9ca3af;display:block;padding:8px">Bekleyen talep yok.</small>';return}
+    const docs=[];s.forEach(d=>docs.push({id:d.id,...(d.data()||{})}));
+    docs.sort((a,b)=>((b.createdAt?.seconds||0)-(a.createdAt?.seconds||0)));
+    docs.forEach(x=>{
+      const el=document.createElement('div');el.className='requestItem';
+      el.innerHTML='<b>'+escapeHtml(x.maskedUsername||'Gizli kullanıcı')+'</b><small>'+escapeHtml(x.reason||'Neden belirtilmedi')+'</small><div class="requestRoleActions"><button class="approveBtn" data-role="viewer" type="button">Sınırlı yetki ver</button><button class="approveBtn" data-role="admin" type="button">Tam admin yap</button></div>';
+      el.querySelectorAll('button[data-role]').forEach(roleButton=>roleButton.onclick=async()=>{
+        const grantedRole=roleButton.dataset.role;
+        const requestedName=String(x.username||'').trim();
+        if(!requestedName){setSecurityStatus('Bu talepte kullanıcı adı bulunamadı.');return;}
+        try{
+          // Kayıtlı kullanıcı adının gerçek yazımını kullan; büyük/küçük harf farkı onayı boşa düşürmesin.
+          let username=requestedName;
+          try{
+            const chats=await db.collection('chats').get();
+            const match=chats.docs.find(d=>String((d.data()||{}).username||d.id).trim().toLocaleLowerCase('tr-TR')===requestedName.toLocaleLowerCase('tr-TR'));
+            if(match)username=String((match.data()||{}).username||match.id).trim();
+          }catch(resolveError){console.warn('Kullanıcı adı eşleştirmesi yapılamadı; talepteki ad kullanılacak.',resolveError)}
+          await db.collection('adminApprovals').doc(username).set({enabled:true,role:grantedRole,username,approvedAt:firebase.firestore.FieldValue.serverTimestamp(),approvedBy:'owner'},{merge:true});
+          await db.collection('adminAccessRequests').doc(x.id).set({status:'approved',approvedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+          setSecurityStatus(username+(grantedRole==='admin'?' için tam admin yetkisi verildi.':' için sınırlı panel yetkisi verildi.'),true);
+          loadAuthorizedUsers();
+        }catch(e){console.error(e);setSecurityStatus('Yetki verilemedi: '+(e.message||e));}
+      });
+      box.appendChild(el);
+    });
+  },e=>console.error('Erişim talepleri:',e));
+}
+let authorizedUsersUnsub=null;
+function loadAuthorizedUsers(){
+  if(!adminIsAuthorized || adminRole!=='owner')return;
+  if(authorizedUsersUnsub){authorizedUsersUnsub();authorizedUsersUnsub=null;}
+  const box=document.getElementById('authorizedUsersPanel');
+  if(!box)return;
+  box.innerHTML='<small style="color:#9ca3af;display:block;padding:8px">Yükleniyor...</small>';
+  authorizedUsersUnsub=db.collection('adminApprovals').where('enabled','==',true).onSnapshot(s=>{
+    box.innerHTML='';
+    const count=document.getElementById('authorizedCount'); if(count)count.textContent=s.size?`(${s.size})`:'';
+    if(s.empty){box.innerHTML='<small style="color:#9ca3af;display:block;padding:8px">Şu anda yetkili kullanıcı yok.</small>';return;}
+    const users=[];s.forEach(d=>users.push({id:d.id,...(d.data()||{})}));
+    users.sort((a,b)=>String(a.username||a.id).localeCompare(String(b.username||b.id),'tr'));
+    users.forEach(x=>{
+      const username=String(x.username||x.id);
+      const el=document.createElement('div');el.className='authorizedItem';
+      el.innerHTML='<div><b>'+escapeHtml(username)+'</b><small>Mevcut yetki: '+escapeHtml(x.role==='owner'?'Sahip':x.role==='admin'?'Tam admin':'Sınırlı erişim')+'</small></div>'+(x.role==='owner'?'':'<div class="authorizedActions"><button class="makeFullBtn" type="button" '+(x.role==='admin'?'disabled':'')+'>Tam admin yap</button><button class="makeViewerBtn" type="button" '+(x.role==='viewer'?'disabled':'')+'>Sınırlı yap</button><button class="revokeBtn" type="button">Yetkiyi Geri Al</button></div>');
+      async function setRole(nextRole){try{await db.collection('adminApprovals').doc(x.id).set({enabled:true,role:nextRole,username,roleChangedAt:firebase.firestore.FieldValue.serverTimestamp(),roleChangedBy:'owner'},{merge:true});setSecurityStatus(username+(nextRole==='admin'?' tam admin yapıldı.':' sınırlı erişime alındı.'),true);loadAuthorizedUsers();}catch(e){setSecurityStatus('Yetki türü değiştirilemedi: '+(e.message||e));}}
+      const fullBtn=el.querySelector('.makeFullBtn');if(fullBtn)fullBtn.onclick=()=>setRole('admin');
+      const viewerBtn=el.querySelector('.makeViewerBtn');if(viewerBtn)viewerBtn.onclick=()=>setRole('viewer');
+      const revokeBtn=el.querySelector('.revokeBtn');if(revokeBtn)revokeBtn.onclick=async()=>{
+        if(x.role==='owner'){alert('Sahibin yetkisi bu menüden geri alınamaz.');return;}
+        if(!confirm(username+' kullanıcısının panel yetkisini geri almak istediğine emin misin?'))return;
+        try{
+          await db.collection('adminApprovals').doc(x.id).set({enabled:false,revokedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+          setSecurityStatus(username+' kullanıcısının yetkisi geri alındı.',true);
+        }catch(e){console.error(e);setSecurityStatus('Yetki geri alınamadı: '+(e.message||e));}
+      };
+      box.appendChild(el);
+    });
+  },e=>{console.error('Yetkili kullanıcılar:',e);box.innerHTML='<small style="color:#fca5a5;display:block;padding:8px">Yetkililer yüklenemedi.</small>';});
+}
+
+async function grantViewerAccess(username){
+  setSecurityStatus('Doğrudan yetki verilemez. Kullanıcı önce nedenini açıklayan talep göndermeli; yalnızca Bekleyen Talepler bölümünden onaylanabilir.');
+  return false;
+}
+const viewerActionCallbacks=new Map();
+let viewerActionUnsub=null;
+function currentViewerUsername(){return (localStorage.getItem('kranai_user')||'').trim()||'Sınırlı yönetici';}
+async function requestViewerAction(actionKey,actionLabel,targetUserId,targetUsername,payload={}){
+  if(adminRole!=='viewer')return false;
+  const requestId=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+  const safePayload={};
+  if(actionKey==='send_message')safePayload.text=String(payload.text||'').slice(0,2000);
+  if(actionKey==='fake_image')safePayload.kind='fakeImageGenerating';
+  const record={id:requestId,requester:currentViewerUsername(),requesterMasked:maskUsername(currentViewerUsername()),actionKey,actionLabel:String(actionLabel||actionKey).slice(0,120),targetUserId:targetUserId||null,targetUsernameMasked:maskUsername(targetUsername||''),payload:safePayload,targetUsername:'',status:'pending',createdAt:firebase.firestore.FieldValue.serverTimestamp()};
+  try{await db.collection('viewerActionRequests').doc(requestId).set(record);setSecurityStatus('Talebin sahibine gönderildi. Onaylanırsa bu işlem bir kez yapılacak.',true);return requestId;}
+  catch(e){setSecurityStatus('İşlem talebi gönderilemedi: '+(e.message||e));return false;}
+}
+async function activateSelectedUser(uid,username,fillFn){
+  document.querySelectorAll('.user').forEach(x=>x.classList.toggle('active',x.dataset.user===uid));
+  selectedUser=uid;document.getElementById('chatHeader').textContent='▤ '+(adminRole==='viewer'&&!window.__revealedUsernames?.has(uid)?maskUsername(username):username);
+  if(fillFn)await fillFn(uid);if(adminRole!=='viewer')syncBotState();
+}
+async function performViewerApprovedAction(req){
+  const uid=req.targetUserId, username=req.targetUsername||req.targetUsernameMasked||'Kullanıcı';
+  if(req.actionKey==='toggle_fullscreen'){
+    try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();setSecurityStatus('Sahip onayladı: tam ekran bir kez değiştirildi.',true);}catch(e){setSecurityStatus('Tarayıcı tam ekranı başlatamadı: '+(e.message||e));}return;
+  }
+  if(req.actionKey==='open_more_menu'){document.getElementById('moreMenu')?.classList.toggle('show');setSecurityStatus('Sahip onayladı: ek işlemler menüsü açıldı.',true);return;}
+  if(req.actionKey==='open_approval_requests'){document.getElementById('approvalRequests')?.classList.toggle('show');setSecurityStatus('Sahip onayladı: talepler paneli açıldı.',true);return;}
+  if(req.actionKey==='open_authorized_users'){document.getElementById('authorizedUsersPanel')?.classList.toggle('show');setSecurityStatus('Sahip onayladı: yetkililer paneli açıldı.',true);return;}
+  if(req.actionKey==='admin_logout'){await releaseAdminLock();adminIsAuthorized=false;adminRole=null;location.reload();return;}
+  if(!uid)return;
+  if(req.actionKey==='reveal_username'){
+    const revealed=window.__revealedUsernames||(window.__revealedUsernames=new Set());revealed.add(uid);
+    const row=document.querySelector('.user[data-user="'+CSS.escape(uid)+'"]');if(row){const el=row.querySelector('.username');if(el)el.textContent=username;}
+    if(selectedUser===uid)document.getElementById('chatHeader').textContent='▤ '+username;
+    setSecurityStatus('Sahip onayladı: kullanıcının adı artık görünüyor.',true);return;
+  }
+  if(req.actionKey==='open_chat'){
+    const row=document.querySelector('.user[data-user="'+CSS.escape(uid)+'"]');if(row)row.classList.add('active');selectedUser=uid;
+    const doc=await db.collection('chats').doc(uid).get();const d=doc.data()||{};const realName=d.username||uid;
+    document.getElementById('chatHeader').textContent='▤ '+(window.__revealedUsernames?.has(uid)?realName:maskUsername(realName));
+    if(window.kranAdminSelectConversation)await window.kranAdminSelectConversation(uid);
+    setSecurityStatus('Sahip onayladı: bu sohbet bu oturumda açıldı.',true);return;
+  }
+  if(req.actionKey==='user_info'){
+    const snap=await db.collection('chats').doc(uid).get();if(snap.exists)openUserInfo(uid,snap.data()||{});setSecurityStatus('Sahip onayladı: kullanıcı bilgileri açıldı.',true);return;
+  }
+  if(req.actionKey==='send_message'){
+    const text=String((req.payload||{}).text||'').trim();if(!text)return;
+    const cid=window.kranAdminEnsureConversation?await window.kranAdminEnsureConversation(uid):null;
+    await db.collection('chats').doc(uid).collection('messages').add({text,sender:'admin',conversationId:cid||'__legacy__',time:firebase.firestore.FieldValue.serverTimestamp()});
+    if(cid&&cid!=='__legacy__')await db.collection('chats').doc(uid).collection('conversations').doc(cid).set({updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    const input=document.getElementById('messageInput');if(selectedUser===uid&&input)input.value='';setSecurityStatus('Sahip onayladı: mesaj bir kez gönderildi.',true);return;
+  }
+  if(req.actionKey==='fake_image'){
+    const cid=window.kranAdminEnsureConversation?await window.kranAdminEnsureConversation(uid):null;
+    await db.collection('chats').doc(uid).collection('messages').add({text:'',type:'fakeImageGenerating',sender:'admin',conversationId:cid||'__legacy__',time:firebase.firestore.FieldValue.serverTimestamp()});setSecurityStatus('Sahip onayladı: görsel oluşturma kartı bir kez gönderildi.',true);return;
+  }
+  if(req.actionKey==='toggle_bot'){
+    const ref=db.collection('chats').doc(uid),snap=await ref.get(),d=snap.data()||{};await ref.update({botEnabled:d.botEnabled===false?true:false});setSecurityStatus('Sahip onayladı: bot ayarı bir kez değiştirildi.',true);return;
+  }
+  if(req.actionKey==='delete_user'){
+    if(!confirm('Sahip onayladı. '+maskUsername(username)+' kullanıcısını gerçekten silmek istiyor musun?'))return;
+    await db.collection('chats').doc(uid).delete();if(selectedUser===uid){selectedUser=null;document.getElementById('messages').innerHTML='';document.getElementById('chatHeader').textContent='▤ Kullanıcı Seçilmedi';}setSecurityStatus('Kullanıcı silme işlemi yapıldı.',true);return;
+  }
+  if(req.actionKey==='send_image'){
+    window.__approvedImageTarget=uid;selectedUser=uid;const row=document.querySelector('.user[data-user="'+CSS.escape(uid)+'"]');if(row){document.querySelectorAll('.user').forEach(x=>x.classList.remove('active'));row.classList.add('active');}document.getElementById('chatHeader').textContent='▤ '+(req.targetUsername||maskUsername(uid));loadMessages(uid);document.getElementById('imageInput').click();setSecurityStatus('Sahip onayladı: görsel seçimini yapabilirsin.',true);return;
+  }
+}
+function watchViewerActionRequests(){
+  if(viewerActionUnsub)viewerActionUnsub();
+  const who=currentViewerUsername();
+  viewerActionUnsub=db.collection('viewerActionRequests').where('requester','==',who).onSnapshot(s=>{
+    s.docChanges().forEach(async ch=>{
+      if(ch.type!=='modified')return;
+      const ref=ch.doc.ref;const d=ch.doc.data()||{};
+      if(d.status==='approved'){
+        try{
+          // Aynı talep birden fazla sekmede görünse bile yalnızca bir sekme çalıştırabilsin.
+          let claimed=false;let latest={};
+          await db.runTransaction(async tx=>{
+            const fresh=await tx.get(ref);if(!fresh.exists)return;
+            latest=fresh.data()||{};
+            if(latest.status!=='approved')return;
+            tx.set(ref,{status:'executing',executingAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});claimed=true;
+          });
+          if(!claimed)return;
+          await performViewerApprovedAction({...latest,id:ch.doc.id,targetUsername:latest.targetUsername||''});
+          await ref.set({executedAt:firebase.firestore.FieldValue.serverTimestamp(),status:'executed'},{merge:true});
+        }catch(e){console.error('Onaylı işlem yapılamadı:',e);setSecurityStatus('Onaylandı ancak işlem tamamlanamadı: '+(e.message||e));}
+      }else if(d.status==='denied')setSecurityStatus('Sahip işlem talebini reddetti.');
+    });
+  },e=>console.error('İşlem talepleri dinlenemedi:',e));
+}
+function loadViewerActionRequests(){
+  if(!adminIsAuthorized||adminRole!=='owner')return;
+  const box=document.getElementById('approvalRequests');if(!box)return;
+  db.collection('viewerActionRequests').where('status','==','pending').onSnapshot(s=>{
+    const existing=box.querySelectorAll('[data-action-request]');existing.forEach(e=>e.remove());
+    const count=document.getElementById('approvalCount');if(count)count.textContent='('+s.size+')';
+    s.forEach(doc=>{const x=doc.data()||{},el=document.createElement('div');el.className='requestItem';el.dataset.actionRequest=doc.id;
+      el.innerHTML='<b>'+escapeHtml(x.requesterMasked||'Sınırlı admin')+'</b><small>'+escapeHtml(x.actionLabel||'İşlem talebi')+(x.targetUsernameMasked?' · '+escapeHtml(x.targetUsernameMasked):'')+'</small><div class="requestRoleActions"><button class="approveBtn" data-choice="approve" type="button">Onayla (1 kez)</button><button class="revokeBtn" data-choice="deny" type="button">Reddet</button></div>';
+      el.querySelector('[data-choice="approve"]').onclick=async()=>{try{await doc.ref.set({status:'approved',approvedAt:firebase.firestore.FieldValue.serverTimestamp(),approvedBy:'owner',targetUsername:x.targetUserId?((await db.collection('chats').doc(x.targetUserId).get()).data()||{}).username||x.targetUserId:''},{merge:true});setSecurityStatus('İşlem talebi onaylandı; tek kullanımlık izin gönderildi.',true);}catch(e){setSecurityStatus('Talep onaylanamadı: '+(e.message||e));}};
+      el.querySelector('[data-choice="deny"]').onclick=async()=>{try{await doc.ref.set({status:'denied',deniedAt:firebase.firestore.FieldValue.serverTimestamp(),deniedBy:'owner'},{merge:true});}catch(e){setSecurityStatus('Talep reddedilemedi: '+(e.message||e));}};box.appendChild(el);
+    });
+  },e=>console.error('İşlem talepleri:',e));
+}
+function installViewerRequestGuards(){
+  document.addEventListener('click',async ev=>{
+    if(adminRole!=='viewer')return;
+    const btn=ev.target.closest('button');const row=ev.target.closest('.user');
+    if(btn){
+      let action=null,label='',uid=selectedUser,username='';
+      const menuBtn=btn.closest('.userMenu')?btn:null;
+      if(menuBtn){const r=btn.closest('.user'),key=btn.dataset.action;uid=r?.dataset.user;const n=r?.querySelector('.username')?.textContent||'';username=n;action=key==='reveal'?'reveal_username':key==='info'?'user_info':key==='chat'?'open_chat':key==='delete'?'delete_user':null;label=btn.textContent.trim();}
+      else if(btn.id==='sendBtn'){const text=document.getElementById('messageInput').value.trim();if(!text)return;action='send_message';label='Mesaj gönder: '+text.slice(0,80);window.__viewerPendingMessage=text;}
+      else if(btn.id==='imageBtn'){action='send_image';label='Sohbete görsel gönder';}
+      else if(btn.id==='fakeImageBtn'){action='fake_image';label='Görsel oluşturuluyor kartı gönder';}
+      else if(btn.id==='moreBtn'){action='open_more_menu';label='Sohbet ek işlemler menüsünü aç';}
+      else if(btn.id==='fullscreenBtn'){action='toggle_fullscreen';label='Tam ekran modunu aç/kapat';}
+      else if(btn.id==='adminLogoutBtn'){action='admin_logout';label='Admin panelinden çıkış yap';}
+      else if(btn.id==='approvalToggle'){action='open_approval_requests';label='Erişim talepleri panelini aç';}
+      else if(btn.id==='authorizedToggle'){action='open_authorized_users';label='Yetkili kullanıcılar panelini aç';}
+      else if(btn.id==='deleteBtn'){action='delete_user';label='Seçili kullanıcıyı sil';}
+      else if(btn.id==='botBtn'){action='toggle_bot';label='Seçili kullanıcının bot ayarını değiştir';}
+      else if(btn.id==='approvalToggle'){action='open_approval_requests';label='Erişim talepleri bölümünü aç (salt okunur)';uid=null;}
+      else if(btn.id==='authorizedToggle'){action='open_authorized_users';label='Yetkililer bölümünü aç (salt okunur)';uid=null;}
+      if(action){ev.preventDefault();ev.stopImmediatePropagation();if(!uid&&!['open_approval_requests','open_authorized_users'].includes(action))return setSecurityStatus('Önce bir kullanıcı seç veya sohbet talebini onaylat.');const payload=action==='send_message'?{text:window.__viewerPendingMessage}:{};requestViewerAction(action,label,uid,username,payload);return;}
+    }
+    if(row&&!ev.target.closest('button')){ev.preventDefault();ev.stopImmediatePropagation();const uid=row.dataset.user;const name=row.querySelector('.username')?.textContent||'';requestViewerAction('open_chat','Başka bir kullanıcının sohbetini aç',uid,name,{});}
+  },true);
+}
+installViewerRequestGuards();
+function escapeHtml(v){return String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]||c))}
+
+let selectedUser=null;
+let unsubscribeMessages=null;
+let botEnabled=true;
+
+function formatTime(timestamp){
+if(!timestamp)return "";
+const date=timestamp.toDate();
+return date.toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
+}
+
+function loadUsers(){
+if(window.__kranAdminUsersUnsub){window.__kranAdminUsersUnsub();window.__kranAdminUsersUnsub=null;}
+window.__kranAdminUsersUnsub=db.collection("chats").orderBy("createdAt","desc").onSnapshot(snapshot=>{
+const list=document.getElementById("userList");
+list.innerHTML="";
+document.getElementById("userCount").innerText=snapshot.size;
+
+snapshot.forEach(doc=>{
+const data=doc.data()||{};
+const username=String(data.username||doc.id);
+const div=document.createElement("div");
+div.className="user";
+div.dataset.user=doc.id;
+const shownName=(adminRole==='viewer'&&!window.__revealedUsernames?.has(doc.id))?maskUsername(username):username;
+div.innerHTML=`
+<div class="avatar">♙</div>
+<div class="userInfo">
+  <div class="username" title="${escapeHtml(shownName)}">${escapeHtml(shownName)}</div>
+  <div class="preview">Yükleniyor...</div>
+</div>
+<div class="badge"></div>
+<div class="userTools">
+  <button class="userMore" type="button" aria-label="Kullanıcı seçenekleri" title="Kullanıcı seçenekleri">⋮</button>
+  <div class="userMenu">
+    <button type="button" data-action="reveal">◉ Kullanıcının adını gör</button>
+    <button type="button" data-action="chat">▤ Sohbeti aç</button>
+    <button type="button" data-action="info">ℹ️ Kullanıcı bilgileri</button>
+    <button type="button" class="danger" data-action="delete">▤ Kullanıcıyı sil</button>
+  </div>
+</div>`;
+
+const more=div.querySelector('.userMore');
+const menu=div.querySelector('.userMenu');
+more.addEventListener('click',ev=>{
+  ev.preventDefault();ev.stopPropagation();
+  document.querySelectorAll('.userMenu.show').forEach(m=>{if(m!==menu)m.classList.remove('show')});
+  menu.classList.toggle('show');
+});
+menu.querySelectorAll('button[data-action]').forEach(btn=>btn.addEventListener('click',async ev=>{
+  ev.preventDefault();ev.stopPropagation();menu.classList.remove('show');
+  const action=btn.dataset.action;
+  if(adminRole==='viewer'){
+    const labels={reveal:'Kullanıcının adını gör',chat:'Kullanıcının sohbetini aç',info:'Kullanıcı bilgilerini gör',delete:'Kullanıcıyı sil'};
+    const reqId=await requestViewerAction(action==='reveal'?'reveal_username':action==='chat'?'open_chat':action==='info'?'user_info':'delete_user',labels[action],doc.id,username,{});
+    if(reqId)div.classList.add('viewer-requested');
+    return;
+  }
+  if(action==='reveal'){
+    const nameEl=div.querySelector('.username');if(nameEl)nameEl.textContent=username;
+    setSecurityStatus('Kullanıcı adı: '+username,true);
+  }else if(action==='chat'){
+    document.querySelectorAll('.user').forEach(u=>u.classList.remove('active'));div.classList.add('active');selectedUser=doc.id;
+    document.getElementById('chatHeader').textContent='▤ '+username;loadMessages(doc.id);syncBotState();
+  }else if(action==='info')openUserInfo(doc.id,data);
+  else if(action==='delete'){
+    if(!confirm(username+' kullanıcısını silmek istediğine emin misin?'))return;
+    try{await db.collection('chats').doc(doc.id).delete();if(selectedUser===doc.id){selectedUser=null;document.getElementById('messages').innerHTML='';document.getElementById('chatHeader').textContent='▤ Kullanıcı Seçilmedi';}}
+    catch(e){setSecurityStatus('Kullanıcı silinemedi: '+(e.message||e));}
+  }
+}));
+
+// Owner/tam admin normal şekilde kullanıcı seçebilir. Viewer için capture guard tıklamayı talebe çevirir.
+div.addEventListener('click',ev=>{
+  if(ev.target.closest('button'))return;
+  if(adminRole==='viewer')return;
+  document.querySelectorAll('.user').forEach(u=>u.classList.remove('active'));
+  div.classList.add('active');selectedUser=doc.id;
+  document.getElementById('chatHeader').textContent='▤ '+username;
+  loadMessages(doc.id);syncBotState();
+});
+list.appendChild(div);
+});
+});
+}
+function loadMessages(userId){
+if(unsubscribeMessages)unsubscribeMessages();
+const box=document.getElementById("messages");
+box.innerHTML="";
+
+unsubscribeMessages=db.collection("chats").doc(userId).collection("messages")
+.orderBy("time").onSnapshot(snapshot=>{
+box.innerHTML="";
+document.getElementById("messageCount").innerText=snapshot.size;
+
+snapshot.forEach(doc=>{
+const data=doc.data();
+const div=document.createElement("div");
+div.className="message "+(data.sender==="admin"?"adminMessage":"userMessage");
+if(data.type==="fakeImageGenerating"){
+  div.innerHTML=`
+    <div class="fakeImageGeneration">
+      <div class="fakeGenerationTitle">
+        <span class="fakeLoadingDots">•••</span>
+        <span>Resminiz oluşturuluyor</span>
+      </div>
+      <div class="fakeGenerationBox"></div>
+    </div>
+    <div class="time">${formatTime(data.time)}</div>
+  `;
+}else if(data.imageUrl){
+  div.innerHTML=`
+    <img src="${data.imageUrl}" alt="Gönderilen fotoğraf">
+    ${data.text ? `<div>${data.text}</div>` : ""}
+    <div class="time">${formatTime(data.time)}</div>
+  `;
+}else{
+  div.innerHTML=`
+    <div>${data.text || ""}</div>
+    <div class="time">${formatTime(data.time)}</div>
+  `;
+}
+box.appendChild(div);
+});
+box.scrollTop=box.scrollHeight;
+});
+}
+
+function sendMessage(){
+if(adminRole==='viewer'){
+  const input=document.getElementById("messageInput"),text=input.value.trim();
+  if(!selectedUser||!text){setSecurityStatus('Mesaj talebi için önce sohbet seç ve mesaj yaz.');return;}
+  requestViewerAction('send_message','Mesaj gönder: '+text.slice(0,80),selectedUser,document.querySelector('.user.active .username')?.textContent||'',{text});
+  document.getElementById('messageInput').classList.add('viewer-requested');
+  return;
+}
+if(!selectedUser)return;
+const input=document.getElementById("messageInput");
+const text=input.value.trim();
+if(text==="")return;
+
+db.collection("chats").doc(selectedUser).collection("messages").add({
+text:text,
+sender:"admin",
+time:firebase.firestore.FieldValue.serverTimestamp()
+});
+input.value="";
+}
+
+
+document.getElementById("moreBtn").onclick=function(event){
+  event.stopPropagation();
+  document.getElementById("moreMenu").classList.toggle("show");
+};
+
+document.addEventListener("click",function(){
+  const menu=document.getElementById("moreMenu");
+  if(menu) menu.classList.remove("show");
+});
+
+document.getElementById("moreMenu").addEventListener("click",function(event){
+  event.stopPropagation();
+});
+
+document.getElementById("fakeImageBtn").onclick=async function(){
+  if(!selectedUser){
+    alert("Önce bir kullanıcı seç.");
+    return;
+  }
+
+  document.getElementById("moreMenu").classList.remove("show");
+
+  try{
+    await db.collection("chats")
+      .doc(selectedUser)
+      .collection("messages")
+      .add({
+        text:"",
+        type:"fakeImageGenerating",
+        sender:"admin",
+        time:firebase.firestore.FieldValue.serverTimestamp()
+      });
+  }catch(error){
+    console.error("Sahte görsel oluşturma hatası:",error);
+    alert("Sahte görsel oluşturma mesajı gönderilemedi: "+error.message);
+  }
+};
+
+document.getElementById("imageBtn").onclick=function(){
+  if(!selectedUser){
+    alert("Önce bir kullanıcı seç.");
+    return;
+  }
+  document.getElementById("imageInput").click();
+};
+
+document.getElementById("imageInput").addEventListener("change",async function(){
+  const file=this.files[0];
+
+  if(!file) return;
+
+  const imageTarget=adminRole==='viewer'&&window.__approvedImageTarget?window.__approvedImageTarget:selectedUser;
+  if(!imageTarget){
+    alert("Önce bir kullanıcı seç.");
+    this.value="";
+    return;
+  }
+
+  if(!file.type.startsWith("image/")){
+    alert("Lütfen bir görsel dosyası seç.");
+    this.value="";
+    return;
+  }
+
+  const imageBtn=document.getElementById("imageBtn");
+  const oldText=imageBtn.innerText;
+
+  try{
+    imageBtn.disabled=true;
+    imageBtn.innerText="⌛";
+
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+    const filePath="admin-images/"+imageTarget+"/"+Date.now()+"_"+safeName;
+    const storageRef=storage.ref().child(filePath);
+
+    await storageRef.put(file);
+    const imageUrl=await storageRef.getDownloadURL();
+
+    // Gerçek fotoğraf gönderildiğinde bu kullanıcıdaki sahte üretim mesajlarını kaldır.
+    const messagesRef=db.collection("chats").doc(imageTarget).collection("messages");
+    const fakeMessages=await messagesRef.where("type","==","fakeImageGenerating").get();
+
+    if(!fakeMessages.empty){
+      const batch=db.batch();
+      fakeMessages.forEach(function(fakeDoc){
+        batch.delete(fakeDoc.ref);
+      });
+      await batch.commit();
+    }
+
+    await messagesRef.add({
+      text:"",
+      imageUrl:imageUrl,
+      type:"image",
+      sender:"admin",
+      time:firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+  }catch(error){
+    console.error("Fotoğraf gönderme hatası:",error);
+    alert("Fotoğraf gönderilemedi: "+error.message);
+  }finally{
+    imageBtn.disabled=false;
+    imageBtn.innerText=oldText;
+    this.value="";
+    if(window.__approvedImageTarget){window.__approvedImageTarget=null;}
+  }
+});
+
+document.getElementById("sendBtn").onclick=sendMessage;
+document.getElementById("messageInput").addEventListener("keydown",e=>{
+if(e.key==="Enter"&&!e.shiftKey){
+  e.preventDefault();
+  if(adminRole==='viewer'){
+    const text=document.getElementById('messageInput').value.trim();
+    if(!text)return;
+    if(!selectedUser){setSecurityStatus('Önce sohbeti açmak için talep gönder.');return;}
+    const row=document.querySelector('.user[data-user="'+CSS.escape(selectedUser)+'"]');
+    const targetName=row?.querySelector('.username')?.textContent||'';
+    requestViewerAction('send_message','Mesaj gönder: '+text.slice(0,80),selectedUser,targetName,{text});
+  } else sendMessage();
+}
+});
+
+function syncBotState(){
+if(!selectedUser)return;
+db.collection("chats").doc(selectedUser).onSnapshot(doc=>{
+if(!doc.exists)return;
+const data=doc.data();
+botEnabled=data.botEnabled!==false;
+document.getElementById("botBtn").innerText=botEnabled?" Bot Açık":"⊘ Bot Kapalı";
+});
+}
+
+document.getElementById("botBtn").onclick=function(){
+if(!selectedUser)return;
+botEnabled=!botEnabled;
+db.collection("chats").doc(selectedUser).update({botEnabled:botEnabled});
+};
+
+document.getElementById("deleteBtn").onclick=function(){
+if(!selectedUser)return;
+if(!confirm("Bu kullanıcıyı silmek istediğine emin misin?"))return;
+
+db.collection("chats").doc(selectedUser).delete().then(()=>{
+document.getElementById("messages").innerHTML="";
+document.getElementById("chatHeader").innerHTML="▤ Kullanıcı Seçilmedi";
+document.getElementById("messageCount").innerText="0";
+selectedUser=null;
+});
+};
+
+document.getElementById("searchInput").addEventListener("input",function(){
+const value=this.value.toLowerCase();
+document.querySelectorAll(".user").forEach(user=>{
+const username=user.querySelector(".username").innerText.toLowerCase();
+user.style.display=username.includes(value)?"flex":"none";
+});
+});
+
+function updateUserPreviews(){
+db.collection("chats").get().then(snapshot=>{
+snapshot.forEach(userDoc=>{
+db.collection("chats").doc(userDoc.id).collection("messages")
+.orderBy("time","desc").limit(1).get().then(last=>{
+if(last.empty)return;
+const data=last.docs[0].data();
+const user=document.querySelector('.user[data-user="'+userDoc.id+'"]');
+if(!user)return;
+const preview=user.querySelector(".preview");
+let text=data.text||"";
+if(data.sender==="admin")text="Sen: "+text;
+if(text.length>30)text=text.substring(0,30)+"...";
+preview.innerText=text;
+});
+});
+});
+}
+
+/* TAM EKRAN - panel güvenlik kapısından sonra başlatılır */
+const fullscreenBtn=document.getElementById("fullscreenBtn");
+
+fullscreenBtn.onclick=async function(){
+try{
+if(!document.fullscreenElement){
+await document.documentElement.requestFullscreen();
+}else{
+await document.exitFullscreen();
+}
+}catch(error){
+console.error("Tam ekran hatası:",error);
+}
+};
+
+document.addEventListener("fullscreenchange",function(){
+fullscreenBtn.innerText=document.fullscreenElement?"×":"▣";
+});
+
+</script>
+</body>
+</html>
+<style id="kranai-admin-conversation-fix">
+#conversationBar{height:48px;display:flex;align-items:center;gap:10px;padding:7px 15px;border-bottom:1px solid #263244;background:#0f172a}
+#conversationSelect{flex:1;max-width:360px;padding:8px 10px;background:#1f2937;color:#fff;border:1px solid #374151;border-radius:9px}
+.user .avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.userTools{display:flex;gap:4px}.userMore{background:transparent;border:0;color:#9ca3af;font-size:22px;cursor:pointer}
+</style>
+<script id="kranai-admin-final-fix">
+(function(){
+  const chat=document.querySelector(".chat");
+  const header=document.getElementById("chatHeader");
+  if(!chat||!header||typeof db==="undefined")return;
+  const bar=document.createElement("div");bar.id="conversationBar";
+  bar.innerHTML='<span style="color:#9ca3af;font-size:13px">Sohbet:</span><select id="conversationSelect"><option value="">Seçiliyor...</option></select>';
+  header.insertAdjacentElement("afterend",bar);
+  const sel=bar.querySelector("#conversationSelect");
+  let currentConversationId=null, currentUserId=null, unsub=null, botUnsub=null;
+
+  function time(ts){try{return ts?.toDate?.().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})||""}catch(e){return""}}
+  function renderMessage(d,messageId){
+    const box=document.getElementById("messages"),div=document.createElement("div");
+    if(messageId)div.dataset.messageId=messageId;
+    div.className="message "+(d.sender==="admin"?"adminMessage":"userMessage");
+    if(d.type==="fakeImageGenerating"){
+      div.innerHTML='<div class="fakeImageGeneration"><div class="fakeGenerationTitle"><span class="fakeLoadingDots">•••</span><span>Resminiz oluşturuluyor</span></div><div class="fakeGenerationBox"></div></div><div class="time">'+time(d.time)+'</div>';
+    }else if(d.image||d.imageUrl){
+      const img=document.createElement("img");img.src=d.image||d.imageUrl;img.alt="Gönderilen fotoğraf";div.appendChild(img);
+      if(d.text){const t=document.createElement("div");t.textContent=d.text;div.appendChild(t)}
+      const tm=document.createElement("div");tm.className="time";tm.textContent=time(d.time);div.appendChild(tm);
+    }else{
+      const t=document.createElement("div");t.textContent=d.text||"";div.appendChild(t);
+      const tm=document.createElement("div");tm.className="time";tm.textContent=time(d.time);div.appendChild(tm);
+    }
+    box.appendChild(div);
+  }
+  async function conversations(uid){
+    const map=new Map();
+    try{
+      const snap=await db.collection("chats").doc(uid).collection("conversations").get();
+      snap.forEach(d=>map.set(d.id,{id:d.id,...(d.data()||{})}));
+    }catch(e){}
+    // Eski, conversationId alanı olmayan mesajları gerçek bir sohbete bağla.
+    const msgs=await db.collection("chats").doc(uid).collection("messages").get();
+    const legacy=msgs.docs.filter(d=>!(d.data()||{}).conversationId);
+    if(legacy.length && adminRole==='viewer'){
+      // Salt okunur yetkili için eski kayıtları taşımadan göster.
+      map.set("__legacy__",{id:"__legacy__",title:"Eski Sohbet"});
+    }else if(legacy.length){
+      let legacyConversation=[...map.values()].find(c=>c.title==="Eski Sohbet");
+      if(!legacyConversation){
+        const id="conv_"+Date.now()+"_"+Math.random().toString(36).slice(2,9);
+        legacyConversation={id,title:"Eski Sohbet",createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()};
+        await db.collection("chats").doc(uid).collection("conversations").doc(id).set({title:legacyConversation.title,createdAt:legacyConversation.createdAt,updatedAt:legacyConversation.updatedAt});
+        map.set(id,legacyConversation);
+      }
+      const batch=db.batch();legacy.forEach(d=>batch.update(d.ref,{conversationId:legacyConversation.id}));await batch.commit();
+    }
+    return [...map.values()].sort((a,b)=>(b.updatedAt?.toMillis?.()||0)-(a.updatedAt?.toMillis?.()||0));
+  }
+  async function fillConversations(uid,preferred){
+    currentUserId=uid;sel.innerHTML="";
+    const arr=await conversations(uid);
+    arr.forEach(c=>{const o=document.createElement("option");o.value=c.id;o.textContent=c.title||"Yeni Sohbet";sel.appendChild(o)});
+    if(arr.length){currentConversationId=preferred&&arr.some(x=>x.id===preferred)?preferred:arr[0].id;sel.value=currentConversationId;await loadMessagesFor(uid,currentConversationId)}
+    else{currentConversationId=null;document.getElementById("messages").innerHTML="";document.getElementById("messageCount").innerText="0"}
+  }
+  async function ensureConversation(uid){
+    let arr=await conversations(uid);
+    if(!arr.length){
+      const id="conv_"+Date.now()+"_"+Math.random().toString(36).slice(2,9);
+      const now=firebase.firestore.FieldValue.serverTimestamp();
+      await db.collection("chats").doc(uid).collection("conversations").doc(id).set({title:"Yeni Sohbet",createdAt:now,updatedAt:now});
+      arr=await conversations(uid);
+      await fillConversations(uid,id);
+      return currentConversationId||id;
+    }
+    if(!currentConversationId || currentUserId!==uid || !arr.some(c=>c.id===currentConversationId)){
+      await fillConversations(uid,arr[0].id);
+    }
+    return currentConversationId||arr[0].id;
+  }
+  async function loadMessagesFor(uid,cid){
+    if(unsub)unsub();
+    const box=document.getElementById("messages");box.innerHTML="";
+    let snap=await db.collection("chats").doc(uid).collection("messages").get();
+    let docs=snap.docs.filter(d=>{const x=d.data()||{};return cid==="__legacy__"?!x.conversationId:x.conversationId===cid});
+    docs.sort((a,b)=>(a.data().time?.toMillis?.()||0)-(b.data().time?.toMillis?.()||0));
+    document.getElementById("messageCount").innerText=docs.length;
+    docs.forEach(d=>renderMessage(d.data(),d.id));
+    box.scrollTop=box.scrollHeight;
+    unsub=db.collection("chats").doc(uid).collection("messages").onSnapshot(s=>{
+      s.docChanges().forEach(ch=>{
+        if(ch.type==="removed"){
+          const old=box.querySelector('[data-message-id="'+ch.doc.id+'"]');if(old)old.remove();return;
+        }
+        if(ch.type!=="added")return;
+        const d=ch.doc.data()||{};if(cid==="__legacy__"?!d.conversationId:d.conversationId===cid){renderMessage(d,ch.doc.id);box.scrollTop=box.scrollHeight}
+      });
+    });
+  }
+  sel.onchange=()=>{if(currentUserId)loadMessagesFor(currentUserId,sel.value)};
+  window.kranAdminSelectConversation=fillConversations;
+  window.kranAdminEnsureConversation=ensureConversation;
+
+  // Override user loader to include profile photos and avoid the old loadMessages handler.
+  window.loadUsers=function(){
+    db.collection("chats").orderBy("createdAt","desc").onSnapshot(snapshot=>{
+      const list=document.getElementById("userList");list.innerHTML="";document.getElementById("userCount").innerText=snapshot.size;
+      snapshot.forEach(doc=>{
+        const data=doc.data()||{},username=data.username||doc.id;
+        const div=document.createElement("div");div.className="user";div.dataset.user=doc.id;
+        const isViewer=adminRole==='viewer';
+        const shownName=isViewer?maskUsername(username):username;
+        div.innerHTML='<div class="avatar">'+(!isViewer&&data.profilePhoto?'<img src="'+escapeHtml(data.profilePhoto)+'" alt="">':'♙')+'</div><div class="userInfo"><div class="username"></div><div class="preview">Yükleniyor...</div></div><div class="badge"></div><div class="userTools"><button class="userMore" type="button" aria-label="Kullanıcı menüsü">⋮</button><div class="userMenu">'+(isViewer?'<button type="button" data-action="reveal">◉ Kullanıcının adını gör</button>':'')+'<button type="button" data-action="info">♙ Kullanıcı bilgileri</button><button type="button" data-action="chat">▤ Sohbeti aç</button><button type="button" class="danger" data-action="delete">▤ Kullanıcıyı sil</button></div></div>';
+        div.querySelector(".username").textContent=shownName;
+        if(isViewer)div.querySelector('.userTools').style.display='flex';
+        const more=div.querySelector(".userMore"), menu=div.querySelector(".userMenu");
+        more.onclick=(ev)=>{ev.stopPropagation();document.querySelectorAll(".userMenu.show").forEach(m=>m!==menu&&m.classList.remove("show"));menu.classList.toggle("show")};
+        menu.onclick=async(ev)=>{ev.stopPropagation();const btn=ev.target.closest("button");if(!btn)return;const action=btn.dataset.action;menu.classList.remove("show");if(adminRole==='viewer'){const labels={reveal:'Kullanıcının adını gör',info:'Kullanıcı bilgilerini görüntüle',chat:'Kullanıcının sohbetini aç',delete:'Kullanıcıyı sil'};requestViewerAction(action==='reveal'?'reveal_username':action==='info'?'user_info':action==='chat'?'open_chat':'delete_user',labels[action]||action,doc.id,username,{userData:data});return;}if(action==='reveal'){return;}if(action==='info'){openUserInfo(doc.id,data)}else if(action==='chat'){div.click()}else if(action==='delete'){div.click();setTimeout(()=>document.getElementById('deleteBtn').click(),0)}};
+        div.onclick=async()=>{if(adminRole==='viewer'){requestViewerAction('open_chat','Başka bir kullanıcının sohbetini aç',doc.id,username,{});return;}await activateSelectedUser(doc.id,username,fillConversations);};
+        list.appendChild(div);
+      });
+      updateUserPreviews();
+    });
+  };
+  // Override admin send with conversationId.
+  window.sendMessage=async function(){
+    if(!selectedUser)return;
+    const input=document.getElementById("messageInput"),text=input.value.trim();if(!text)return;
+    const cid=await ensureConversation(selectedUser);
+    await db.collection("chats").doc(selectedUser).collection("messages").add({text,sender:"admin",conversationId:cid,time:firebase.firestore.FieldValue.serverTimestamp()});
+    if(cid!=="__legacy__")await db.collection("chats").doc(selectedUser).collection("conversations").doc(cid).set({updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    input.value="";
+  };
+  document.getElementById("sendBtn").onclick=window.sendMessage;
+  // Fake image and admin image now belong to selected conversation.
+  document.getElementById("fakeImageBtn").onclick=async function(){
+    if(!selectedUser)return alert("Önce bir kullanıcı seç.");
+    const cid=await ensureConversation(selectedUser);
+    await db.collection("chats").doc(selectedUser).collection("messages").add({text:"",type:"fakeImageGenerating",sender:"admin",conversationId:cid,time:firebase.firestore.FieldValue.serverTimestamp()});
+    await db.collection("chats").doc(selectedUser).collection("conversations").doc(cid).set({updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+    document.getElementById("moreMenu").classList.remove("show");
+  };
+  const imageInput=document.getElementById("imageInput");
+  imageInput.onchange=async function(){
+    const file=this.files[0];const target=window.__approvedImageTarget||selectedUser;if(!file||!target)return;window.__approvedImageTarget=null;const previousSelected=selectedUser;selectedUser=target;
+    const cid=await ensureConversation(target);
+    try{
+      const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+      const ref=storage.ref().child("admin-images/"+target+"/"+Date.now()+"_"+safe);
+      await ref.put(file);const url=await ref.getDownloadURL();
+      const msgRef=db.collection("chats").doc(target).collection("messages");
+      await msgRef.add({text:"",imageUrl:url,type:"image",sender:"admin",conversationId:cid,time:firebase.firestore.FieldValue.serverTimestamp()});
+      const all=await msgRef.get(),batch=db.batch();let removed=0;
+      all.forEach(d=>{const x=d.data()||{};if(x.type==="fakeImageGenerating"&&(!x.conversationId||x.conversationId===cid||x.conversationId==="__legacy__")){batch.delete(d.ref);removed++}});
+      if(removed)await batch.commit();
+    }catch(e){alert("Fotoğraf gönderilemedi: "+e.message)}
+    selectedUser=previousSelected;this.value="";
+  };
+  // Start with the existing selected user if any.
+  const originalSelectUser=window.kranAdminSelectUser;
+  // Güvenlik kapısı izin verdikten sonra yüklenir.
+})();
+</script>
+
+<style id="admin-no-hover-lift-fix">
+button:hover, .topTool:hover, .userMore:hover, .authorizedActions button:hover, .requestRoleActions button:hover { transform:none !important; }
+</style>
+<style id="kran-admin-svg-fixes">.kran-ui-icon{stroke-width:2.25 !important;}</style>

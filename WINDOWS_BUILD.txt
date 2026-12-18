@@ -1,0 +1,16 @@
+KRANAI NOVA — WINDOWS KURULUM PAKETİ
+
+Bu klasör, mevcut KranAI Nova web arayüzünü Electron masaüstü uygulamasına dönüştürür.
+
+Windows üzerinde EXE kurulum dosyası oluşturmak için:
+1. Node.js LTS kurulu olsun.
+2. Bu klasörde terminal açın.
+3. npm install
+4. npm run dist:win
+5. Oluşan kurulum dosyası dist/KranAI-Nova-Setup-1.0.0.exe konumunda olur.
+
+Notlar:
+- Kurulum masaüstü ve Başlat menüsü kısayolları oluşturur.
+- Kaldırma sırasında uygulama verileri varsayılan olarak silinmez.
+- KranAI'ın Firebase tabanlı hesap/sohbet özellikleri internet bağlantısı gerektirir.
+- Bu paket Windows x64 içindir.
