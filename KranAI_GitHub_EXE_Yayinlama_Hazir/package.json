@@ -1,0 +1,50 @@
+{
+  "name": "kranai-nova",
+  "version": "1.0.0",
+  "description": "KranAI Nova - Windows uygulaması",
+  "main": "main.js",
+  "author": "KranAI",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "38.8.6",
+    "electron-builder": "26.15.3"
+  },
+  "build": {
+    "appId": "com.kranai.nova",
+    "productName": "KranAI Nova",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!downloads/**",
+      "!dist/**",
+      "!node_modules/**"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "KranAI-Nova-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "KranAI Nova",
+      "deleteAppDataOnUninstall": false,
+      "perMachine": false
+    }
+  }
+}

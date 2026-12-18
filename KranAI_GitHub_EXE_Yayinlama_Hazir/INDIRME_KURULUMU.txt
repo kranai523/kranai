@@ -1,0 +1,8 @@
+KRANAI NOVA - WINDOWS INDIRME AKISI
+
+1) Windows bilgisayarda proje klasorundeki build-windows.bat dosyasini calistirin.
+2) Betik Electron Builder ile EXE olusturur ve otomatik olarak downloads klasorune kopyalar.
+3) Proje klasorunun TAMAMINI (downloads/KranAI-Nova-Setup-1.0.0.exe dahil) Vercel'e yeniden yayinlayin.
+4) Sitedeki Windows icin indir butonu bu dosyayi dogrudan indirmeye baslar.
+
+NOT: Kaynak ZIP'te hazir bir EXE yoktu. EXE derlenmeden ve Vercel'e yuklenmeden buton calisamaz.

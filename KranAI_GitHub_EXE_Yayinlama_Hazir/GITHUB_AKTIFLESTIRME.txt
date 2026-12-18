@@ -1,0 +1,15 @@
+KRANAI NOVA - GERCEK WINDOWS EXE INDIRMESI
+
+ONEMLI: Bu paket Windows kurulum EXE'sini icermiyor. EXE, GitHub Actions tarafinda Windows makinesinde derlenip GitHub Releases'a yuklenir.
+
+1) Bu ZIP'i bilgisayarinda bir klasore cikart.
+2) ZIP'in ICINDEKI DOSYALARIN TAMAMINI GitHub'daki kranai523/kranai deposunun kok dizinine yukle. Dosyalari bir alt klasorun icine koyma. package.json, main.js, preload.js ve index.html depo ana dizininde gorunmeli.
+3) GitHub deposunda Actions sekmesine gir. Gerekirse workflow calistirmayi etkinlestir.
+4) Soldan 'Build and publish KranAI Nova Windows installer' workflow'unu secip 'Run workflow' butonuna bas.
+5) Islem tamamlaninca Releases bolumunde KranAI Nova Windows Installer surumu olusur ve KranAI-Nova-Setup-1.0.0.exe dosyasi eklenir.
+6) Web sitesindeki Windows icin indir butonu artik su GitHub Releases adresine gider:
+   https://github.com/kranai523/kranai/releases/latest/download/KranAI-Nova-Setup-1.0.0.exe
+
+Vercel GitHub deposuna bagliysa yeni index.html commit edildiginde site otomatik yeniden yayinlanir. Bagli degilse projeyi Vercel'e yeniden yayinla.
+
+Not: Depoda su anda yalnizca tek HTML dosyasi varsa, bu paketteki tum proje dosyalarini depo kok dizinine eklemen gerekir. Tek HTML dosyasi Electron EXE derlemek icin yeterli degildir.
