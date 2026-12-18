@@ -76,4 +76,4 @@ jobs:
           tag_name: kranai-build-${{ github.run_number }}
           name: KranAI Nova Windows Installer
           make_latest: true
-          files: files: "**/dist/*.exe"
+          files: "**/dist/*.exe"
