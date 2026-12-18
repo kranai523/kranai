@@ -8,7 +8,7 @@ on:
       - main
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
@@ -56,12 +56,12 @@ jobs:
         shell: pwsh
         run: |
           Set-Location $env:PROJECT_DIR
-          npm run dist:win
+          npm run dist:win -- --publish never
 
       - name: Find installer
         shell: pwsh
         run: |
-          $exe = Get-ChildItem "$env:PROJECT_DIR\dist" -Filter "*.exe" -Recurse |
+          $exe = Get-ChildItem "$env:PROJECT_DIR\dist" -Filter "*Setup*.exe" -Recurse |
             Select-Object -First 1
 
           if (-not $exe) {
@@ -70,10 +70,10 @@ jobs:
 
           "INSTALLER_PATH=$($exe.FullName)" >> $env:GITHUB_ENV
 
-      - name: Publish Windows installer
-        uses: softprops/action-gh-release@v2
+      - name: Upload Windows Installer
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: kranai-build-${{ github.run_number }}
-          name: KranAI Nova Windows Installer
-          make_latest: true
-          files: "**/dist/*.exe"
+          name: KranAI-Nova-Windows-Installer
+          path: ${{ env.INSTALLER_PATH }}
+          if-no-files-found: error
+          retention-days: 30
